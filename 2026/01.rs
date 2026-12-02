@@ -4,9 +4,10 @@ use std::fs::read_to_string;
 const FP: &str = "01.txt";
 
 fn main() {
+    let input = read_to_string(FP).expect("unknown path");
     let mut counter: HashMap<i32, usize> = HashMap::new();
 
-    for line in read_to_string(FP).expect("unknown path").lines() {
+    for line in input.lines() {
         let v: i32 = line.parse().expect("unparsable integer");
         *counter.entry(v).or_insert(0) += 1
     }
