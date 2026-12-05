@@ -1,10 +1,8 @@
-#![allow(unused)]
-use std::clone::Clone;
 use std::collections::{HashSet, VecDeque};
 use std::fs::read_to_string;
 use std::str::FromStr;
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 enum Instruction {
     Oct(),
     Backspace(),
@@ -67,17 +65,18 @@ impl Instruction {
                 .unwrap(),
         }
     }
-    // TODO: apply_limiting
-}
-fn apply_many(x0: i32, instrs: &[&Instruction]) -> i32 {
-    let mut x = x0;
-    for &i in instrs {
-        let x2 = i.apply(x);
+    /// Apply function but within 4 digits.
+    fn apply_limiting(&self, x: i32) -> i32 {
+        let x2 = self.apply(x);
         if x2 < 10_000 {
-            x = x2
+            x2
+        } else {
+            x
         }
     }
-    x
+}
+fn apply_many(x0: i32, instrs: &[&Instruction]) -> i32 {
+    instrs.iter().fold(x0, |x, i| i.apply_limiting(x))
 }
 
 // MARK: Combinatorics
