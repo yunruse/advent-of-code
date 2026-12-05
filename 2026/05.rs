@@ -1,4 +1,4 @@
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::fs::read_to_string;
 use std::str::FromStr;
 
@@ -6,9 +6,9 @@ use std::str::FromStr;
 enum Instruction {
     Oct(),
     Backspace(),
-    Append(i32),
-    Mult(i32),
-    Div(i32),
+    Append(usize),
+    Mult(usize),
+    Div(usize),
     Replace(char, char),
 }
 
@@ -18,7 +18,7 @@ enum Instruction {
 struct InstructionParseError;
 
 impl From<std::num::ParseIntError> for InstructionParseError {
-    fn from(error: std::num::ParseIntError) -> Self {
+    fn from(_: std::num::ParseIntError) -> Self {
         InstructionParseError
     }
 }
@@ -51,7 +51,7 @@ impl FromStr for Instruction {
 
 // MARK: Instruction application
 impl Instruction {
-    fn apply(&self, x: i32) -> i32 {
+    fn apply(&self, x: usize) -> usize {
         match self {
             Self::Oct() => format!("{x:o}").parse().unwrap(),
             Self::Backspace() => x / 10,
@@ -66,7 +66,7 @@ impl Instruction {
         }
     }
     /// Apply function but within 4 digits.
-    fn apply_limiting(&self, x: i32) -> i32 {
+    fn apply_limiting(&self, x: usize) -> usize {
         let x2 = self.apply(x);
         if x2 < 10_000 {
             x2
@@ -75,51 +75,52 @@ impl Instruction {
         }
     }
 }
-fn apply_many(x0: i32, instrs: &[&Instruction]) -> i32 {
-    instrs.iter().fold(x0, |x, i| i.apply_limiting(x))
-}
 
-// MARK: Combinatorics
+// MARK: Tree spanning
 
-/// All combinations of a certain length.
-fn combinations<T>(collection: &[T], length: usize) -> Vec<Vec<&T>> {
-    if length == 0 {
-        return vec![vec![]];
-    }
-    let mut result = Vec::new();
-    let combos = combinations(&collection, length - 1);
-    for c in &combos {
-        for x in collection {
-            let mut combo = Vec::with_capacity(length);
-            combo.extend(c);
-            combo.push(x);
-            result.push(combo);
+/// Attempt to a certain layer any instruction combo up to a limit.
+fn tree_lim(instructions: &[Instruction], n: usize) -> Vec<bool> {
+    let mut seen = vec![false; 10_000];
+    seen[0] = true;
+    let mut queue = vec![0];
+    for _ in 0..n {
+        let mut next_queue = Vec::new();
+        for &x0 in &queue {
+            for inst in instructions {
+                let x = inst.apply_limiting(x0);
+                if !seen[x] {
+                    seen[x] = true;
+                    next_queue.push(x);
+                }
+            }
         }
+        queue = next_queue;
     }
-    result
-}
-
-/// All combinations up to a certain length.
-fn combos_upto<T>(collection: &[T], length: usize) -> Vec<Vec<&T>> {
-    (0..=length)
-        .map(|n| combinations(&collection, n))
-        .flatten()
-        .collect()
+    seen
 }
 
 /// Attempt all instructions with a tree.
-fn tree(instructions: &[Instruction]) -> HashSet<i32> {
-    let mut reachable = HashSet::from([0]);
+fn tree(instructions: &[Instruction]) -> Vec<bool> {
+    let mut seen = vec![false; 10_000];
+    seen[0] = true;
     let mut queue = VecDeque::from([0]);
     while let Some(x0) = queue.pop_front() {
         for inst in instructions {
-            let x = inst.apply(x0);
-            if x < 10_000 && reachable.insert(x) {
+            let x = inst.apply_limiting(x0);
+            if !seen[x] {
+                seen[x] = true;
                 queue.push_back(x);
             }
         }
     }
-    reachable
+    seen
+}
+
+fn sum_indices(seen: &Vec<bool>) -> usize {
+    seen.iter()
+        .enumerate()
+        .filter_map(|(n, &s)| s.then_some(n))
+        .sum()
 }
 
 // MARK: Main
@@ -132,15 +133,9 @@ fn main() {
         .map(|x| Instruction::from_str(x).unwrap())
         .collect();
     println!("{instructions:?}");
-    // return ();
 
-    let mut numbers: HashSet<i32> = HashSet::new();
-    let combos = combos_upto(&instructions, 3);
-    for instrset in combos {
-        numbers.insert(apply_many(0, &instrset));
-    }
-    let sum: i32 = numbers.iter().sum();
+    let sum: usize = sum_indices(&tree_lim(&instructions, 3));
     println!("PART 1: {sum}");
-    let sum: i32 = tree(&instructions).iter().sum();
+    let sum: usize = sum_indices(&tree(&instructions));
     println!("PART 2: {sum}");
 }
